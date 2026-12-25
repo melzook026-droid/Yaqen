@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>لوحة تحكم يقين (Yaqeen Admin)</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, 'Segoe UI', Tahoma, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; min-height: 100vh; }
+    header { background: #1e293b; border-bottom: 1px solid #334155; padding: 14px 20px; display: flex; justify-content: space-between; align-items: center; }
+    header h1 { margin: 0; font-size: 18px; color: #10b981; }
+    .container { max-width: 960px; margin: 24px auto; padding: 0 16px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 20px; margin-bottom: 16px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap; }
+    .tab-btn { background: #334155; color: #f8fafc; border: none; padding: 10px 16px; border-radius: 8px; cursor: pointer; font-weight: 600; }
+    .tab-btn.active { background: #10b981; color: #0f172a; }
+    .hidden { display: none !important; }
+    input, textarea, button { font-family: inherit; }
+    input[type="text"], input[type="email"], textarea {
+      width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #475569;
+      background: #0f172a; color: #f8fafc; margin-top: 6px; margin-bottom: 12px; font-size: 14px;
+    }
+    .btn { background: #10b981; color: #0f172a; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-weight: 700; font-size: 14px; }
+    .btn-danger { background: #ef4444; color: #fff; padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px; }
+    .btn-ok { background: #10b981; color: #0f172a; padding: 6px 12px; border-radius: 6px; border: none; cursor: pointer; font-size: 12px; font-weight: 600; }
+    .btn-outline { background: transparent; color: #cbd5e1; border: 1px solid #475569; padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { text-align: right; padding: 10px; border-bottom: 1px solid #334155; }
+    th { color: #94a3b8; font-weight: 600; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .badge-active { background: rgba(16,185,129,0.2); color: #34d399; }
+    .badge-blocked { background: rgba(239,68,68,0.2); color: #f87171; }
+    .badge-owner { background: rgba(245,158,11,0.2); color: #fbbf24; }
+    .status-msg { padding: 10px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; }
+    .status-ok { background: rgba(16,185,129,0.15); color: #34d399; border: 1px solid rgba(16,185,129,0.3); }
+    .status-err { background: rgba(239,68,68,0.15); color: #f87171; border: 1px solid rgba(239,68,68,0.3); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>لوحة تحكم تطبيق يقين</h1>
+    <div id="user-info" class="hidden" style="display:flex;align-items:center;gap:10px;">
+      <span id="user-email" style="font-size:13px;color:#cbd5e1;"></span>
+      <span id="user-role" class="badge badge-owner"></span>
+      <button class="btn-outline" onclick="signOutUser()">خروج</button>
+    </div>
+  </header>
+
+  <div class="container">
+    <!-- شاشة تسجيل الدخول -->
+    <div id="login-view" class="card" style="max-width:440px;margin:48px auto;text-align:center;">
+      <h2 style="margin-top:0;">تسجيل دخول المشرفين</h2>
+      <p style="color:#94a3b8;font-size:14px;">المالك الرئيسي: <strong style="color:#10b981;">Melzook026@gmail.com</strong></p>
+      <button class="btn" style="width:100%;" onclick="signInWithGoogle()">تسجيل الدخول بحساب Google</button>
+      <div id="login-msg"></div>
+    </div>
+
+    <!-- اللوحة الرئيسية -->
+    <div id="admin-view" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" onclick="switchTab('notif', this)">إرسال إشعار جديد</button>
+        <button class="tab-btn owner-only hidden" onclick="switchTab('users', this)">المستخدمين والحظر</button>
+        <button class="tab-btn owner-only hidden" onclick="switchTab('admins', this)">إدارة المشرفين</button>
+      </div>
+
+      <!-- تبويب 1: إرسال الإشعارات -->
+      <div id="tab-notif" class="card">
+        <h3 style="margin-top:0;">إرسال إشعار للجميع</h3>
+        <p style="color:#94a3b8;font-size:13px;">يُحفظ في <code>notifications</code> ليظهر في صفحة الإشعارات داخل التطبيق ويُدفع للستارة عبر FCM.</p>
+        <label>عنوان الإشعار</label>
+        <input id="notif-title" type="text" placeholder="مثال: صلِّ على محمد ﷺ" />
+        <label>نص الرسالة</label>
+        <textarea id="notif-body" rows="3" placeholder="اكتب نص الإشعار هنا..."></textarea>
+        <button class="btn" onclick="sendNotification()">إرسال للجميع</button>
+        <div id="notif-msg"></div>
+      </div>
+
+      <!-- تبويب 2: المستخدمين والحظر (للمالك فقط) -->
+      <div id="tab-users" class="card hidden">
+        <h3 style="margin-top:0;">المستخدمين المسجلين والحظر</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>الاسم / الإيميل</th>
+              <th>الحالة</th>
+              <th>إجراء</th>
+            </tr>
+          </thead>
+          <tbody id="users-tbody">
+            <tr><td colspan="3" style="color:#94a3b8;">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- تبويب 3: إدارة المشرفين (للمالك فقط) -->
+      <div id="tab-admins" class="card hidden">
+        <h3 style="margin-top:0;">إضافة مشرف إشعارات (Sender)</h3>
+        <p style="color:#94a3b8;font-size:13px;">المشرف المضاف يقدر يرسل إشعارات فقط بدون صلاحية الحظر أو تعديل المشرفين.</p>
+        <div style="display:flex;gap:8px;align-items:center;">
+          <input id="new-admin-email" type="email" placeholder="example@gmail.com" style="margin:0;" />
+          <button class="btn" onclick="addAdmin()">إضافة</button>
+        </div>
+        <div id="admin-msg"></div>
+        <table>
+          <thead>
+            <tr>
+              <th>البريد الإلكتروني</th>
+              <th>الصلاحية</th>
+              <th>حذف</th>
+            </tr>
+          </thead>
+          <tbody id="admins-tbody">
+            <tr><td colspan="3" style="color:#94a3b8;">جاري التحميل...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getAuth, GoogleAuthProvider, signInWithPopup, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import { getFirestore, collection, doc, getDoc, getDocs, addDoc, setDoc, updateDoc, deleteDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const OWNER_EMAIL = "Melzook026@gmail.com".toLowerCase();
+
+    // تحميل إعدادات Firebase تلقائياً من المشروع
+    let firebaseConfig = null;
+    try {
+      const res = await fetch("../firebase-applet-config.json");
+      firebaseConfig = await res.json();
+    } catch (e) {
+      document.getElementById("login-msg").innerHTML = `<div class="status-msg status-err">لم يتم العثور على firebase-applet-config.json — ضع هذه الصفحة داخل مجلد المشروع.</div>`;
+    }
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app);
+    let currentUser = null;
+    let isOwner = false;
+
+    window.signInWithGoogle = async () => {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+      } catch (err) {
+        document.getElementById("login-msg").innerHTML = `<div class="status-msg status-err">خطأ تسجيل الدخول: ${err.message}</div>`;
+      }
+    };
+
+    window.signOutUser = () => signOut(auth);
+
+    window.switchTab = (name, btn) => {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      btn.classList.add("active");
+      ["notif", "users", "admins"].forEach(t => {
+        document.getElementById("tab-" + t).classList.toggle("hidden", t !== name);
+      });
+      if (name === "users" && isOwner) loadUsers();
+      if (name === "admins" && isOwner) loadAdmins();
+    };
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        document.getElementById("login-view").classList.remove("hidden");
+        document.getElementById("admin-view").classList.add("hidden");
+        document.getElementById("user-info").classList.add("hidden");
+        return;
+      }
+      const email = (user.email || "").toLowerCase();
+      isOwner = (email === OWNER_EMAIL);
+
+      let isSender = false;
+      if (!isOwner) {
+        const adminSnap = await getDoc(doc(db, "admins", user.email));
+        isSender = adminSnap.exists();
+      }
+
+      if (!isOwner && !isSender) {
+        document.getElementById("login-msg").innerHTML = `<div class="status-msg status-err">هذا الحساب غير مصرح له بالدخول للوحة التحكم.</div>`;
+        await signOut(auth);
+        return;
+      }
+
+      currentUser = user;
+      document.getElementById("login-view").classList.add("hidden");
+      document.getElementById("admin-view").classList.remove("hidden");
+      document.getElementById("user-info").classList.remove("hidden");
+      document.getElementById("user-email").textContent = user.email;
+      document.getElementById("user-role").textContent = isOwner ? "المالك (Owner)" : "مشرف إشعارات (Sender)";
+      document.querySelectorAll(".owner-only").forEach(el => el.classList.toggle("hidden", !isOwner));
+    });
+
+    window.sendNotification = async () => {
+      const title = document.getElementById("notif-title").value.trim();
+      const body = document.getElementById("notif-body").value.trim();
+      const msgEl = document.getElementById("notif-msg");
+      if (!title || !body) {
+        msgEl.innerHTML = `<div class="status-msg status-err">اكتب العنوان والرسالة أولاً.</div>`;
+        return;
+      }
+      try {
+        await addDoc(collection(db, "notifications"), {
+          title, body, senderEmail: currentUser.email, createdAt: serverTimestamp()
+        });
+        document.getElementById("notif-title").value = "";
+        document.getElementById("notif-body").value = "";
+        msgEl.innerHTML = `<div class="status-msg status-ok">تم إرسال الإشعار وحفظه بنجاح.</div>`;
+      } catch (err) {
+        msgEl.innerHTML = `<div class="status-msg status-err">فشل الإرسال: ${err.message}</div>`;
+      }
+    };
+
+    async function loadUsers() {
+      const tbody = document.getElementById("users-tbody");
+      tbody.innerHTML = `<tr><td colspan="3">جاري التحميل...</td></tr>`;
+      const snap = await getDocs(collection(db, "users"));
+      if (snap.empty) {
+        tbody.innerHTML = `<tr><td colspan="3" style="color:#94a3b8;">لا يوجد مستخدمين مسجلين بعد.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = "";
+      snap.forEach(d => {
+        const u = d.data();
+        const blocked = u.status === "blocked";
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${u.displayName || "-"}<br><small style="color:#94a3b8;">${u.email || d.id}</small></td>
+          <td><span class="badge ${blocked ? 'badge-blocked' : 'badge-active'}">${blocked ? 'محظور' : 'نشط'}</span></td>
+          <td>
+            <button class="${blocked ? 'btn-ok' : 'btn-danger'}" onclick="toggleBlock('${d.id}', '${blocked ? 'active' : 'blocked'}')">
+              ${blocked ? 'فك الحظر' : 'حظر (Block)'}
+            </button>
+          </td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.toggleBlock = async (uid, newStatus) => {
+      await updateDoc(doc(db, "users", uid), { status: newStatus });
+      loadUsers();
+    };
+
+    async function loadAdmins() {
+      const tbody = document.getElementById("admins-tbody");
+      const snap = await getDocs(collection(db, "admins"));
+      tbody.innerHTML = `<tr><td>${OWNER_EMAIL}</td><td><span class="badge badge-owner">مالك</span></td><td>-</td></tr>`;
+      snap.forEach(d => {
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${d.id}</td>
+          <td>مشرف إشعارات</td>
+          <td><button class="btn-danger" onclick="removeAdmin('${d.id}')">حذف</button></td>`;
+        tbody.appendChild(tr);
+      });
+    }
+
+    window.addAdmin = async () => {
+      const email = document.getElementById("new-admin-email").value.trim();
+      if (!email) return;
+      await setDoc(doc(db, "admins", email), { role: "sender", addedBy: currentUser.email, addedAt: serverTimestamp() });
+      document.getElementById("new-admin-email").value = "";
+      document.getElementById("admin-msg").innerHTML = `<div class="status-msg status-ok">تمت إضافة ${email} كمشرف إشعارات.</div>`;
+      loadAdmins();
+    };
+
+    window.removeAdmin = async (email) => {
+      await deleteDoc(doc(db, "admins", email));
+      loadAdmins();
+    };
+  </script>
+</body>
+</html>
