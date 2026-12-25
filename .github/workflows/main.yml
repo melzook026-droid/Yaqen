@@ -1,0 +1,45 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner() {
+      return isSignedIn() && request.auth.token.email == 'Melzook026@gmail.com';
+    }
+
+    function isAdminSender() {
+      return isOwner() || (
+        isSignedIn() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.token.email))
+      );
+    }
+
+    function isNotBlocked() {
+      return !exists(/databases/$(database)/documents/users/$(request.auth.uid)) ||
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.status != 'blocked';
+    }
+
+    // 1) المستخدمين والبلوك
+    match /users/{userId} {
+      allow read: if isOwner() || (isSignedIn() && request.auth.uid == userId);
+      allow create, update: if isOwner() || (isSignedIn() && request.auth.uid == userId && isNotBlocked());
+      allow delete: if isOwner();
+    }
+
+    // 2) المشرفين (المالك فقط يضيف أو يحذف)
+    match /admins/{adminEmail} {
+      allow read: if isSignedIn();
+      allow write: if isOwner();
+    }
+
+    // 3) إشعارات الأدمن (تظهر في صفحة الإشعارات وتتبعت للستارة)
+    match /notifications/{notifId} {
+      allow read: if isNotBlocked();
+      allow create: if isAdminSender();
+      allow update, delete: if isOwner();
+    }
+  }
+}
